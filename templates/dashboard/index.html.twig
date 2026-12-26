@@ -1,0 +1,1033 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Order Processing Console & Architecture{% endblock %}
+
+{% block body %}
+{% set totalRevenueCents = 0 %}
+{% for order in orders %}
+    {% set totalRevenueCents = totalRevenueCents + order.total.toCents %}
+{% endfor %}
+
+<!-- KPI Strip -->
+<section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="glass-card rounded-xl p-4 animate-fade-up delay-1">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+            <span data-i18n="kpi_orders">Total Orders</span>
+            <i data-lucide="shopping-bag" class="w-4 h-4 text-emerald-400"></i>
+        </div>
+        <div class="text-2xl font-bold text-white font-mono">{{ orders|length }}</div>
+        <div class="text-[11px] text-slate-500 mt-1" data-i18n="kpi_orders_sub">Saved in PostgreSQL 16</div>
+    </div>
+
+    <div class="glass-card rounded-xl p-4 animate-fade-up delay-2">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+            <span data-i18n="kpi_volume">Recent Volume</span>
+            <i data-lucide="dollar-sign" class="w-4 h-4 text-teal-400"></i>
+        </div>
+        <div class="text-2xl font-bold text-white font-mono">${{ (totalRevenueCents / 100)|number_format(2, '.', ',') }}</div>
+        <div class="text-[11px] text-slate-500 mt-1" data-i18n="kpi_volume_sub">Exact cent-based math</div>
+    </div>
+
+    <div class="glass-card rounded-xl p-4 animate-fade-up delay-3">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+            <span data-i18n="kpi_notifs">Notifications Fired</span>
+            <i data-lucide="bell-ring" class="w-4 h-4 text-indigo-400"></i>
+        </div>
+        <div class="text-2xl font-bold text-white font-mono">{{ notifications|length }}</div>
+        <div class="text-[11px] text-slate-500 mt-1" data-i18n="kpi_notifs_sub">Sent after order is saved</div>
+    </div>
+
+    <div class="glass-card rounded-xl p-4 animate-fade-up delay-4">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+            <span data-i18n="kpi_handlers">Active Handlers</span>
+            <i data-lucide="plug-zap" class="w-4 h-4 text-amber-400"></i>
+        </div>
+        <div class="text-2xl font-bold text-white font-mono">3</div>
+        <div class="text-[11px] text-slate-500 mt-1">Email · Webhook · High-Value Alert</div>
+    </div>
+</section>
+
+<!-- Live API Console -->
+<section id="live-console" class="space-y-6 scroll-mt-20">
+    <!-- Top Row: Response (Left) + POST /api/orders Builder (Right) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <!-- Left: Live JSON Response -->
+        <div class="lg:col-span-5 flex flex-col">
+            <div class="glass-card rounded-2xl p-6 flex-1 flex flex-col">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="terminal" class="w-4 h-4 text-emerald-400"></i>
+                        <h2 class="text-base font-semibold text-white" data-i18n="api_response">API Response</h2>
+                    </div>
+                    <span id="api-status-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700" data-i18n="waiting_request">
+                        Waiting for request
+                    </span>
+                </div>
+                <div id="api-result-wrapper" class="flex-1 rounded-xl border border-slate-800 bg-slate-950/80 p-4 text-xs font-mono text-slate-400 flex flex-col">
+                    <div class="flex items-center justify-between mb-2 pb-2 border-b border-slate-800/80 text-[10px] uppercase tracking-wider text-slate-500">
+                        <span>Response Body</span>
+                        <span>application/json</span>
+                    </div>
+                    <pre id="api-result" class="overflow-auto flex-1 whitespace-pre-wrap">{}</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: POST /api/orders Request Builder -->
+        <div class="lg:col-span-7">
+            <div class="glass-card rounded-2xl p-6 h-full">
+                <div class="flex items-center justify-between mb-1">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">POST</span>
+                        <h2 class="text-base font-semibold text-white font-mono">/api/orders</h2>
+                    </div>
+                    <span id="live-preview-total" class="text-xs font-mono text-emerald-400 font-semibold">Total: $46.00</span>
+                </div>
+                <p class="text-xs text-slate-400 mb-4" data-i18n="post_desc"></p>
+
+                <!-- Quick Presets -->
+                <div class="flex flex-wrap gap-2 mb-5">
+                    <button type="button" onclick="applyPreset('standard')" class="text-[11px] px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                        Standard ($46.00)
+                    </button>
+                    <button type="button" onclick="applyPreset('high')" class="text-[11px] px-2.5 py-1 rounded-md bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition">
+                        High-Value ($150.00)
+                    </button>
+                    <button type="button" onclick="applyPreset('invalid')" class="text-[11px] px-2.5 py-1 rounded-md bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 transition">
+                        Invalid (422 Test)
+                    </button>
+                </div>
+
+                <form id="order-form" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Customer Email</label>
+                            <input type="text" id="customer-email" value="" required
+                                   class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/60 focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Customer Name</label>
+                            <input type="text" id="customer-name" value="" required
+                                   class="w-full rounded-lg bg-slate-950/70 border border-slate-700/80 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/60 focus:border-emerald-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="block text-xs font-medium text-slate-300">Order Items</label>
+                            <button type="button" id="add-item-btn" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium flex items-center gap-1 transition">
+                                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add Item
+                            </button>
+                        </div>
+                        <div id="items-container" class="space-y-2">
+                            <div class="item-row grid grid-cols-12 gap-2 items-center">
+                                <input type="text" placeholder="Code" value="BOOK-001" class="item-code col-span-5 rounded-lg bg-slate-950/70 border border-slate-700/80 px-2.5 py-1.5 text-xs text-white font-mono" required>
+                                <input type="number" placeholder="Qty" value="2" class="item-qty col-span-3 rounded-lg bg-slate-950/70 border border-slate-700/80 px-2.5 py-1.5 text-xs text-white font-mono" required>
+                                <input type="number" placeholder="Price" value="15.50" step="0.01" class="item-price col-span-3 rounded-lg bg-slate-950/70 border border-slate-700/80 px-2.5 py-1.5 text-xs text-white font-mono" required>
+                                <button type="button" onclick="removeRow(this)" class="col-span-1 text-slate-500 hover:text-rose-400 flex justify-center">
+                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                            <div class="item-row grid grid-cols-12 gap-2 items-center">
+                                <input type="text" placeholder="Code" value="PEN-001" class="item-code col-span-5 rounded-lg bg-slate-950/70 border border-slate-700/80 px-2.5 py-1.5 text-xs text-white font-mono" required>
+                                <input type="number" placeholder="Qty" value="3" class="item-qty col-span-3 rounded-lg bg-slate-950/70 border border-slate-700/80 px-2.5 py-1.5 text-xs text-white font-mono" required>
+                                <input type="number" placeholder="Price" value="5.00" step="0.01" class="item-price col-span-3 rounded-lg bg-slate-950/70 border border-slate-700/80 px-2.5 py-1.5 text-xs text-white font-mono" required>
+                                <button type="button" onclick="removeRow(this)" class="col-span-1 text-slate-500 hover:text-rose-400 flex justify-center">
+                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="submit-btn" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-medium py-2.5 rounded-xl text-sm shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span data-i18n="btn_execute">Execute POST /api/orders</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Row: Recent Orders (Left) & Triggered Notification Handlers (Right) - Equal Height & Scrollable -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="glass-card rounded-2xl overflow-hidden flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="database" class="w-4 h-4 text-emerald-400"></i>
+                    <h2 class="text-base font-semibold text-white" data-i18n="recent_orders">Recent Orders</h2>
+                </div>
+                <form id="search-order-form" class="flex items-center gap-2">
+                    <input type="number" id="search-order-id" min="1" placeholder="Find by ID..." required
+                           class="w-32 rounded-lg bg-slate-950/80 border border-slate-700/80 px-2.5 py-1.5 text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-500">
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition">
+                        <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                        <span>GET</span>
+                    </button>
+                </form>
+            </div>
+            <div class="custom-scrollbar overflow-auto h-80">
+                <table class="w-full text-left text-xs">
+                    <thead class="sticky top-0 z-10 bg-slate-950/95 backdrop-blur text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-800/80">
+                        <tr>
+                            <th class="px-4 py-3">ID</th>
+                            <th class="px-4 py-3">Customer</th>
+                            <th class="px-4 py-3">Items</th>
+                            <th class="px-4 py-3 text-right">Total</th>
+                            <th class="px-4 py-3 text-right">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800/60">
+                        {% for order in orders %}
+                            <tr onclick="inspectOrder({{ order.id }})" class="hover:bg-slate-800/50 transition cursor-pointer group">
+                                <td class="px-4 py-3 font-mono whitespace-nowrap">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300 group-hover:bg-emerald-500/20 border border-emerald-500/25 font-semibold transition">
+                                        #{{ order.id }}
+                                        <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div class="font-medium text-slate-100 text-xs">{{ order.customer.name }}</div>
+                                    <div class="text-[11px] text-slate-400 truncate max-w-[140px]">{{ order.customer.email }}</div>
+                                </td>
+                                <td class="px-4 py-3 text-[11px] text-slate-300 font-mono space-y-1">
+                                    {% for item in order.items %}
+                                        <div class="inline-flex items-center gap-1 bg-slate-950/70 border border-slate-800 px-1.5 py-0.5 rounded mr-1">
+                                            <span class="text-slate-200">{{ item.productCode }}</span>
+                                            <span class="text-slate-500">×{{ item.quantity }}</span>
+                                        </div>
+                                    {% endfor %}
+                                </td>
+                                <td class="px-4 py-3 font-mono font-semibold text-white text-right whitespace-nowrap">${{ order.total.format }}</td>
+                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                        {{ order.status.value }}
+                                    </span>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="5" class="px-6 py-12 text-center text-slate-500">
+                                    No orders yet. Create one using the form or load fixtures.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="glass-card rounded-2xl overflow-hidden flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-800/80 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="radio" class="w-4 h-4 text-indigo-400"></i>
+                    <h2 class="text-base font-semibold text-white" data-i18n="triggered_notifs">Triggered Notification Handlers</h2>
+                </div>
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/25">Extensible Channels</span>
+            </div>
+            <div class="custom-scrollbar p-3 space-y-2 overflow-y-auto h-80">
+                {% for log in notifications %}
+                    <button type="button"
+                            onclick="inspectNotification(this)"
+                            data-id="{{ log.id }}"
+                            data-order-id="{{ log.order.id }}"
+                            data-channel="{{ log.channel }}"
+                            data-recipient="{{ log.recipient }}"
+                            data-message="{{ log.message }}"
+                            data-time="{{ log.createdAt|date('Y-m-d H:i:s') }}"
+                            class="w-full text-left rounded-xl bg-slate-950/60 border border-slate-800/80 hover:border-indigo-500/45 hover:bg-slate-900/80 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs transition cursor-pointer group">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            {% if log.channel == 'email' %}
+                                <span class="px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30 font-mono text-[10px] font-semibold uppercase shrink-0">email</span>
+                            {% elseif log.channel == 'webhook' %}
+                                <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-mono text-[10px] font-semibold uppercase shrink-0">webhook</span>
+                            {% else %}
+                                <span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono text-[10px] font-semibold uppercase shrink-0">{{ log.channel }}</span>
+                            {% endif %}
+                            <span class="text-slate-200 truncate group-hover:text-white transition">{{ log.message }}</span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-[11px] text-slate-500 font-mono bg-slate-900 px-2 py-0.5 rounded border border-slate-800">{{ log.createdAt|date('H:i:s') }}</span>
+                            <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-500 group-hover:text-indigo-400 transition"></i>
+                        </div>
+                    </button>
+                {% else %}
+                    <div class="px-6 py-12 text-center text-sm text-slate-500">No notifications recorded yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Order JSON Inspector (appears when searching or clicking an ID) -->
+    <div id="order-inspector" class="hidden glass-card rounded-2xl p-5 border-emerald-500/40 animate-fade-up">
+        <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded bg-indigo-500/20 text-indigo-300">GET</span>
+                <span id="inspector-title" class="text-xs font-mono text-slate-200"></span>
+            </div>
+            <button type="button" onclick="document.getElementById('order-inspector').classList.add('hidden')" class="text-slate-400 hover:text-white">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+        <pre id="inspector-body" class="bg-slate-950/80 rounded-xl p-4 text-xs font-mono text-emerald-300 overflow-x-auto border border-slate-800"></pre>
+    </div>
+
+    <!-- Notification Dispatch Inspector (appears when clicking a notification row) -->
+    <div id="notification-inspector" class="hidden glass-card rounded-2xl p-5 border-indigo-500/40 animate-fade-up">
+        <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+                <span id="notif-inspector-badge" class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded uppercase"></span>
+                <span id="notif-inspector-title" class="text-xs font-mono text-slate-200"></span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" id="notif-inspect-order-btn" class="text-xs px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-mono transition">
+                    Inspect Order
+                </button>
+                <button type="button" onclick="document.getElementById('notification-inspector').classList.add('hidden')" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+        <pre id="notif-inspector-body" class="bg-slate-950/80 rounded-xl p-4 text-xs font-mono text-indigo-200 overflow-x-auto border border-slate-800"></pre>
+    </div>
+</section>
+
+<!-- Architecture & Implementation Section -->
+<section id="architecture" class="pt-6 space-y-8 scroll-mt-20">
+    <div class="border-b border-slate-800 pb-4">
+        <span class="text-xs font-mono uppercase tracking-widest text-emerald-400">System Blueprint</span>
+        <h2 class="text-2xl font-bold text-white mt-1" data-i18n="arch_title">How It Was Built</h2>
+        <p class="text-sm text-slate-400 mt-1" data-i18n="arch_sub">Click any technology on the left to see its role, key files, and why it was chosen.</p>
+    </div>
+
+    <!-- Interactive Left-Sidebar Explorer -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Sidebar: Tech Buttons -->
+        <div class="lg:col-span-4 space-y-2.5">
+            <button type="button" onclick="selectTech('docker')" data-tech="docker"
+                    class="tech-btn w-full text-left glass-card rounded-xl p-3.5 flex items-center gap-3.5 border-emerald-500/60 bg-slate-800/60">
+                <svg class="w-7 h-7 text-sky-400 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M13.98 11.08h2.12v2.1h-2.12zm-2.9 0h2.12v2.1h-2.12zm-2.9 0h2.12v2.1H8.18zm-2.9 0H7.4v2.1H5.28zm2.9-2.88h2.12v2.1H8.18zm2.9 0h2.12v2.1h-2.12zm2.9 0h2.12v2.1h-2.12zm-2.9-2.88h2.12v2.1h-2.12zm11.46 6.46c-.45-.3-1.48-.41-2.28-.26-.1-.76-.54-1.42-1.18-1.95l-.4-.33-.26.44c-.34.58-.45 1.38-.32 2.02.1.48.32.91.64 1.25-.44.24-.97.37-1.48.37H1.5l-.07.51c-.16 1.24.08 2.48.69 3.55.9 1.56 2.47 2.66 4.46 3.12 1.07.24 2.25.31 3.41.2 2.7-.24 5.26-1.42 7.12-3.36 1.22-1.27 2.05-2.76 2.49-4.37.16.01.32.01.47-.01.96-.09 1.72-.52 2.13-1.21l.23-.39-.49-.58z"/></svg>
+                <div class="flex-1">
+                    <div class="text-sm font-semibold text-white">Docker</div>
+                    <div class="text-xs text-slate-400">One-command container setup</div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+            </button>
+
+            <button type="button" onclick="selectTech('postgres')" data-tech="postgres"
+                    class="tech-btn w-full text-left glass-card rounded-xl p-3.5 flex items-center gap-3.5">
+                <svg class="w-7 h-7 text-blue-400 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C7.58 2 4 3.79 4 6v12c0 2.21 3.58 4 8 4s8-1.79 8-4V6c0-2.21-3.58-4-8-4zm0 2c3.31 0 6 1.12 6 2.5S15.31 9 12 9 6 7.88 6 6.5 8.69 4 12 4zm0 16c-3.31 0-6-1.12-6-2.5v-2.26c1.52.8 3.63 1.26 6 1.26s4.48-.46 6-1.26v2.26c0 1.38-2.69 2.5-6 2.5zm0-5c-3.31 0-6-1.12-6-2.5v-2.26c1.52.8 3.63 1.26 6 1.26s4.48-.46 6-1.26v2.26c0 1.38-2.69 2.5-6 2.5z"/></svg>
+                <div class="flex-1">
+                    <div class="text-sm font-semibold text-white">PostgreSQL 16</div>
+                    <div class="text-xs text-slate-400">Database &amp; Migrations</div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+            </button>
+
+            <button type="button" onclick="selectTech('symfony')" data-tech="symfony"
+                    class="tech-btn w-full text-left glass-card rounded-xl p-3.5 flex items-center gap-3.5">
+                <svg class="w-7 h-7 text-white shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm3.2 6.4c-.6 0-1.1.3-1.4.8-.2.4-.5.5-.9.3-.4-.2-.6-.6-.4-1 .5-1.1 1.5-1.7 2.7-1.7 1.5 0 2.6 1 2.6 2.4 0 1.5-1.1 2.3-2.5 3.1-1 .6-1.6 1-1.7 1.7h2.9c.5 0 .8.4.8.8s-.4.8-.8.8h-4.5c-.5 0-.8-.4-.8-.8 0-1.6 1.1-2.5 2.5-3.3 1.1-.6 1.8-1.1 1.8-2 0-.6-.4-1.1-1.3-1.1zm-6.1 8.8c-1.5 0-2.6-1-2.6-2.4 0-.5.4-.8.8-.8s.8.4.8.8c0 .6.4 1.1 1 1.1.6 0 1-.4 1-1 0-.7-.6-1.1-1.5-1.5-1.2-.5-2.1-1.2-2.1-2.6 0-1.4 1.1-2.4 2.5-2.4s2.5 1 2.5 2.3c0 .5-.4.8-.8.8s-.8-.4-.8-.8c0-.5-.4-.9-.9-.9s-.9.4-.9.9c0 .6.5 1 1.4 1.4 1.3.5 2.2 1.2 2.2 2.7 0 1.5-1.1 2.4-2.6 2.4z"/></svg>
+                <div class="flex-1">
+                    <div class="text-sm font-semibold text-white">Symfony 8.2</div>
+                    <div class="text-xs text-slate-400">DTOs, Money &amp; Notifications</div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+            </button>
+
+            <button type="button" onclick="selectTech('nginx')" data-tech="nginx"
+                    class="tech-btn w-full text-left glass-card rounded-xl p-3.5 flex items-center gap-3.5">
+                <svg class="w-7 h-7 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.5L2.5 7v10L12 22.5 21.5 17V7L12 1.5zm4.5 13.7c0 .6-.45 1.05-1.05 1.05-.42 0-.82-.22-1.05-.58l-4.8-7.17v6.7c0 .58-.47 1.05-1.05 1.05s-1.05-.47-1.05-1.05V8.8c0-.6.45-1.05 1.05-1.05.42 0 .82.22 1.05.58l4.8 7.17V8.8c0-.58.47-1.05 1.05-1.05s1.05.47 1.05 1.05v6.4z"/></svg>
+                <div class="flex-1">
+                    <div class="text-sm font-semibold text-white">Nginx 1.27 + PHP 8.4</div>
+                    <div class="text-xs text-slate-400">Web Server &amp; FPM</div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+            </button>
+
+            <button type="button" onclick="selectTech('quality')" data-tech="quality"
+                    class="tech-btn w-full text-left glass-card rounded-xl p-3.5 flex items-center gap-3.5">
+                <i data-lucide="shield-check" class="w-7 h-7 text-emerald-400 shrink-0"></i>
+                <div class="flex-1">
+                    <div class="text-sm font-semibold text-white">PHPUnit 11 + PHPStan</div>
+                    <div class="text-xs text-slate-400">Tests &amp; CI Automation</div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+            </button>
+        </div>
+
+        <!-- Right Panel: Single Unified Detail Screen -->
+        <div class="lg:col-span-8">
+            <div id="tech-detail-panel" class="glass-card rounded-2xl p-6 min-h-[340px]">
+                <!-- Populated dynamically by selectTech() -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Simple 5-Step Pipeline -->
+    <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+        <div class="glass-card rounded-xl p-4">
+            <div class="text-[11px] font-mono text-emerald-400 mb-1">Step 01</div>
+            <h3 class="text-sm font-semibold text-white mb-1.5" data-i18n="s1_t">Database &amp; Migrations</h3>
+            <p class="text-xs text-slate-400 leading-relaxed" data-i18n="s1_d">
+                4 clean PostgreSQL tables (<code class="text-slate-200">customers</code>, <code class="text-slate-200">orders</code>, <code class="text-slate-200">order_items</code>, <code class="text-slate-200">notification_logs</code>) managed by migrations.
+            </p>
+        </div>
+        <div class="glass-card rounded-xl p-4">
+            <div class="text-[11px] font-mono text-emerald-400 mb-1">Step 02</div>
+            <h3 class="text-sm font-semibold text-white mb-1.5" data-i18n="s2_t">Input Validation (DTOs)</h3>
+            <p class="text-xs text-slate-400 leading-relaxed" data-i18n="s2_d">
+                Incoming JSON is automatically checked for valid email, positive quantity, and positive price before touching the database.
+            </p>
+        </div>
+        <div class="glass-card rounded-xl p-4">
+            <div class="text-[11px] font-mono text-emerald-400 mb-1">Step 03</div>
+            <h3 class="text-sm font-semibold text-white mb-1.5" data-i18n="s3_t">Exact Money Math</h3>
+            <p class="text-xs text-slate-400 leading-relaxed" data-i18n="s3_d">
+                Prices and totals are stored as whole cents (e.g. 4600 for $46.00) so calculations are always exact down to the penny.
+            </p>
+        </div>
+        <div class="glass-card rounded-xl p-4">
+            <div class="text-[11px] font-mono text-emerald-400 mb-1">Step 04</div>
+            <h3 class="text-sm font-semibold text-white mb-1.5" data-i18n="s4_t">All-or-Nothing Save</h3>
+            <p class="text-xs text-slate-400 leading-relaxed" data-i18n="s4_d">
+                Customer, order, and items are saved inside one database transaction. If anything fails, nothing is saved.
+            </p>
+        </div>
+        <div class="glass-card rounded-xl p-4">
+            <div class="text-[11px] font-mono text-emerald-400 mb-1">Step 05</div>
+            <h3 class="text-sm font-semibold text-white mb-1.5" data-i18n="s5_t">Plug-and-Play Alerts</h3>
+            <p class="text-xs text-slate-400 leading-relaxed" data-i18n="s5_d">
+                After saving, all registered notification handlers run automatically. New channels can be added without editing existing code.
+            </p>
+        </div>
+    </div>
+
+    <!-- Interactive Expandable Diagrams -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="glass-card rounded-2xl p-6">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="git-branch" class="w-4 h-4 text-emerald-400"></i>
+                    <h3 class="text-sm font-semibold text-white">Request Lifecycle &amp; Transaction Flow</h3>
+                </div>
+                <button type="button" onclick="openDiagramModal('sequence')"
+                        class="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition">
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                    Expand
+                </button>
+            </div>
+            <div id="diagram-sequence" onclick="openDiagramModal('sequence')"
+                 class="cursor-pointer bg-slate-950/70 rounded-xl p-4 border border-slate-800 hover:border-emerald-500/40 transition overflow-x-auto min-h-[260px] flex items-center justify-center">
+                <span class="text-xs text-slate-500">Rendering diagram...</span>
+            </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="layers" class="w-4 h-4 text-indigo-400"></i>
+                    <h3 class="text-sm font-semibold text-white">Class &amp; Layer Relationships</h3>
+                </div>
+                <button type="button" onclick="openDiagramModal('classes')"
+                        class="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 transition">
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                    Expand
+                </button>
+            </div>
+            <div id="diagram-classes" onclick="openDiagramModal('classes')"
+                 class="cursor-pointer bg-slate-950/70 rounded-xl p-4 border border-slate-800 hover:border-indigo-500/40 transition overflow-x-auto min-h-[260px] flex items-center justify-center">
+                <span class="text-xs text-slate-500">Rendering diagram...</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Fullscreen Diagram Modal -->
+<div id="diagram-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-8" onclick="if (event.target === this) closeDiagramModal()">
+    <div class="glass-card rounded-2xl w-full max-w-6xl max-h-[90vh] flex flex-col overflow-hidden border-emerald-500/40 shadow-2xl">
+        <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-2">
+                <i data-lucide="network" class="w-4 h-4 text-emerald-400"></i>
+                <h3 id="modal-diagram-title" class="text-base font-semibold text-white"></h3>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="flex items-center bg-slate-900 border border-slate-700 rounded-lg p-0.5 text-xs">
+                    <button type="button" onclick="adjustDiagramZoom(-0.2)" title="Zoom Out" class="p-1.5 rounded hover:bg-slate-800 text-slate-300 hover:text-white transition">
+                        <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <span id="modal-zoom-label" class="px-2 font-mono text-slate-300 min-w-[48px] text-center">100%</span>
+                    <button type="button" onclick="adjustDiagramZoom(0.2)" title="Zoom In" class="p-1.5 rounded hover:bg-slate-800 text-slate-300 hover:text-white transition">
+                        <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" onclick="resetDiagramZoom()" title="Reset Zoom" class="px-2 py-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white font-mono text-[11px] border-l border-slate-700 transition">
+                        Reset
+                    </button>
+                </div>
+                <button type="button" onclick="closeDiagramModal()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+        <div id="modal-diagram-body" class="p-6 overflow-auto flex-1 bg-slate-950/60 cursor-grab active:cursor-grabbing select-none"></div>
+    </div>
+</div>
+
+<script>
+let currentLang = localStorage.getItem('dashboardLang') || 'en';
+let currentTechKey = 'docker';
+
+const I18N = {
+    en: {
+        nav_console: 'Console',
+        nav_arch: 'Architecture',
+        kpi_orders: 'Total Orders',
+        kpi_orders_sub: 'Saved in PostgreSQL 16',
+        kpi_volume: 'Recent Volume',
+        kpi_volume_sub: 'Exact cent-based math',
+        kpi_notifs: 'Notifications Fired',
+        kpi_notifs_sub: 'Sent after order is saved',
+        kpi_handlers: 'Active Handlers',
+        api_response: 'API Response',
+        waiting_request: 'Waiting for request',
+        post_desc: '',
+        btn_execute: 'Execute POST /api/orders',
+        recent_orders: 'Recent Orders',
+        triggered_notifs: 'Triggered Notification Handlers',
+        arch_title: 'How It Was Built',
+        arch_sub: 'Click any technology on the left to see its role, key files, and why it was chosen.',
+        s1_t: 'Database & Migrations',
+        s1_d: '4 clean PostgreSQL tables (customers, orders, order_items, notification_logs) managed by migrations.',
+        s2_t: 'Input Validation (DTOs)',
+        s2_d: 'Incoming JSON is automatically checked for valid email, positive quantity, and positive price before touching the database.',
+        s3_t: 'Exact Money Math',
+        s3_d: 'Prices and totals are stored as whole cents (e.g. 4600 for $46.00) so calculations are always exact down to the penny.',
+        s4_t: 'All-or-Nothing Save',
+        s4_d: 'Customer, order, and items are saved inside one database transaction. If anything fails, nothing is saved.',
+        s5_t: 'Plug-and-Play Alerts',
+        s5_d: 'After saving, all registered notification handlers run automatically. New channels can be added without editing existing code.',
+    },
+    hy: {
+        nav_console: 'Կոնսոլ',
+        nav_arch: 'Արխիտեկտուրա',
+        kpi_orders: 'Բոլոր օրդերները',
+        kpi_orders_sub: 'Սեյվ արած PostgreSQL-ում',
+        kpi_volume: 'Ընդհանուր գումարը',
+        kpi_volume_sub: 'Հաշված ցենտներով',
+        kpi_notifs: 'Ուղարկված նոթիֆները',
+        kpi_notifs_sub: 'Աշխատում են քոմիթից հետո',
+        kpi_handlers: 'Ակտիվ հենդլերները',
+        api_response: 'API ռեսփոնս',
+        waiting_request: 'Սպասում է ռեքվեսթին',
+        post_desc: '',
+        btn_execute: 'Ուղարկել POST /api/orders',
+        recent_orders: 'Վերջին օրդերները',
+        triggered_notifs: 'Աշխատած նոթիֆ հենդլերները',
+        arch_title: 'Ոնց է սարքած սիստեման',
+        arch_sub: 'Քլիք արա ձախ կողմի տեխնոլոգիաների վրա՝ տեսնելու ֆայլերը ու թե ինչի համար են ընտրված։',
+        s1_t: 'Բազա ու միգրացիաներ',
+        s1_d: '4 մաքուր PostgreSQL թեյբլ (customers, orders, order_items, notification_logs)՝ միգրացիաներով։',
+        s2_t: 'Վալիդացիա (DTO-ներով)',
+        s2_d: 'Եկող JSON-ը ավտոմատ ստուգվում է (ճիշտ email, դրական quantity ու price), մինչև բազա հասնելը։',
+        s3_t: 'Ճշգրիտ փողի հաշվարկ',
+        s3_d: 'Գներն ու total-ը պահվում են ցենտներով (օրինակ՝ 4600՝ $46.00-ի տեղը), որ կլորացման խնդիր չլինի։',
+        s4_t: 'Մեկ տրանզակցիա',
+        s4_d: 'Քասթոմերը, օրդերն ու այթեմները սեյվ են լինում մեկ տրանզակցիայով։ Եթե մի բան ընկնի, ռոլբեք է լինում։',
+        s5_t: 'Կպցրու ու աշխատի նոթիֆներ',
+        s5_d: 'Սեյվից հետո բոլոր հենդլերները ավտոմատ աշխատում են։ Նոր ալիք ավելացնելու համար հին կոդը չես կպնում։',
+    }
+};
+
+const TECH_SUMMARY_HY = {
+    docker: 'Ընտրված է, որ մեկ քոմանդով բարձրացվի ամբողջ ափփը, վեբ-սերվերն ու PostgreSQL բազան՝ առանց լոկալ PHP կամ դիփենդենսիներ դնելու։',
+    postgres: 'Հիմնական բազան է։ Պահում է քասթոմերներին, օրդերներին, այթեմներին ու նոթիֆ լոգերը՝ խիստ FK կապերով ու ավտո-միգրացիաներով։',
+    symfony: 'Քոնթրոլլերները մաքուր են, input-ը վալիդացվում է DTO-ներով, փողը հաշվվում է ցենտներով, իսկ նոթիֆ հենդլերները աշխատում են քոմիթից հետո։',
+    nginx: 'Nginx-ը ընդունում է HTTP ռեքվեսթները 8080 պորտի վրա ու փոխանցում PHP 8.4 FPM կոնտեյներին՝ ոնց ռեալ փրոդաքշնում։',
+    quality: 'Ավտոմատ տեստերը ստուգում են փողի հաշվարկը, օրդերի total-ը, նոթիֆների ֆիլտրումը, API ռեսփոնսներն ու վալիդացիայի ռոլբեքը։ GitHub Actions-ը ամեն push-ին ստուգում է ամեն ինչ։',
+};
+
+function setLang(lang) {
+    currentLang = lang === 'hy' ? 'hy' : 'en';
+    localStorage.setItem('dashboardLang', currentLang);
+
+    document.getElementById('lang-btn-en').className = `px-2 py-1 rounded-md transition ${currentLang === 'en' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`;
+    document.getElementById('lang-btn-hy').className = `px-2 py-1 rounded-md transition ${currentLang === 'hy' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`;
+
+    const dict = I18N[currentLang];
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) {
+            el.textContent = dict[key];
+        }
+    });
+
+    selectTech(currentTechKey);
+}
+
+const TECH_DETAILS = {
+    docker: {
+        title: 'Docker & Docker Compose',
+        badge: 'Environment & Portability',
+        summary: 'Chosen so the entire application, web server, and PostgreSQL database start with one command — no local PHP, Composer, or database setup required.',
+        files: ['Dockerfile', 'docker-compose.yml', 'docker/php/entrypoint.sh'],
+        codeTitle: 'docker-compose.yml (3-service stack)',
+        code: `services:
+  app:    # PHP 8.4-FPM + Symfony 8.2 (runs migrations on boot)
+  nginx:  # Nginx 1.27 reverse proxy on localhost:8080
+  db:     # PostgreSQL 16 with healthcheck & persistent volume`
+    },
+    postgres: {
+        title: 'PostgreSQL 16 & Doctrine Migrations',
+        badge: 'Relational Database',
+        summary: 'Primary relational database. Stores customers, orders, items, and notification logs with strict foreign keys and automatic schema migrations on startup.',
+        files: ['migrations/Version20261226000001.php', 'src/DataFixtures/AppFixtures.php'],
+        codeTitle: 'Tables Created by Migration',
+        code: `customers         (id, email UNIQUE, name, created_at)
+orders            (id, customer_id FK, total_cents BIGINT, status, created_at)
+order_items       (id, order_id FK, product_code, quantity, unit_price_cents BIGINT)
+notification_logs (id, order_id FK, channel, recipient, message, created_at)`
+    },
+    symfony: {
+        title: 'Symfony 8.2 Clean Architecture',
+        badge: 'Core Framework',
+        summary: 'Keeps HTTP controllers thin, validates input automatically with DTOs, calculates money in whole cents, and triggers extensible notification handlers after the database save succeeds.',
+        files: [
+            'src/Application/DTO/CreateOrderRequestDto.php',
+            'src/Application/UseCase/CreateOrderHandler.php',
+            'src/Domain/ValueObject/Money.php',
+            'src/Application/Service/OrderNotifier.php'
+        ],
+        codeTitle: 'Extensible Notification Pattern',
+        code: `#[AutoconfigureTag('app.order_notification_handler')]
+interface OrderNotificationHandlerInterface { ... }
+
+// Adding Slack/SMS = just create a new class. Zero edits to CreateOrderHandler!`
+    },
+    nginx: {
+        title: 'Nginx 1.27 + PHP 8.4 FPM',
+        badge: 'Web Server',
+        summary: 'Nginx handles incoming HTTP requests on port 8080 and forwards PHP execution to the PHP 8.4 FPM container, matching a clean production setup.',
+        files: ['docker/nginx/default.conf', 'docker/php/php.ini', 'public/index.php'],
+        codeTitle: 'docker/nginx/default.conf',
+        code: `location / {
+    try_files $uri /index.php$is_args$args;
+}
+location ~ ^/index\\.php(/|$) {
+    fastcgi_pass app:9000;
+}`
+    },
+    quality: {
+        title: 'PHPUnit 11 + PHPStan Level 8 + CI',
+        badge: 'Verification & Quality',
+        summary: 'Automated tests verify money math, order totals, notification filtering, API responses, and validation rollbacks. GitHub Actions runs all checks on every push.',
+        files: ['tests/Unit/Domain/MoneyTest.php', 'tests/Functional/OrderApiTest.php', 'phpstan.neon', '.github/workflows/ci.yml'],
+        codeTitle: 'Verification Results',
+        code: `PHPStan (Level 8):  [OK] No errors (36 files)
+PHPUnit 11.5:       OK (9 tests, 31 assertions)`
+    }
+};
+
+function selectTech(key) {
+    currentTechKey = key;
+    const item = TECH_DETAILS[key];
+    if (!item) return;
+
+    const summaryText = currentLang === 'hy' && TECH_SUMMARY_HY[key] ? TECH_SUMMARY_HY[key] : item.summary;
+
+    document.querySelectorAll('.tech-btn').forEach(btn => {
+        const active = btn.dataset.tech === key;
+        btn.classList.toggle('border-emerald-500/60', active);
+        btn.classList.toggle('bg-slate-800/60', active);
+    });
+
+    const panel = document.getElementById('tech-detail-panel');
+    panel.innerHTML = `
+        <div class="animate-fade-up space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-lg font-bold text-white">${item.title}</h3>
+                <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${item.badge}</span>
+            </div>
+            <p class="text-sm text-slate-300 leading-relaxed">${summaryText}</p>
+            <div>
+                <div class="text-xs font-medium text-slate-400 mb-2">Key Files:</div>
+                <div class="flex flex-wrap gap-2">
+                    ${item.files.map(f => `<span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-950/80 text-emerald-300 border border-slate-800">${f}</span>`).join('')}
+                </div>
+            </div>
+            <div>
+                <div class="text-xs font-medium text-slate-400 mb-1.5">${item.codeTitle}</div>
+                <pre class="bg-slate-950/90 rounded-xl p-4 text-xs font-mono text-slate-200 border border-slate-800 overflow-x-auto">${item.code}</pre>
+            </div>
+        </div>
+    `;
+}
+
+const DIAGRAMS = {
+    sequence: {
+        title: 'Request Lifecycle & Transaction Flow',
+        def: `sequenceDiagram
+    autonumber
+    participant Client
+    participant Controller as OrderController
+    participant Handler as CreateOrderHandler
+    participant DB as PostgreSQL 16
+    participant Notifier as OrderNotifier
+
+    Client->>Controller: POST /api/orders (JSON)
+    Note over Controller: Validate DTOs (422 if invalid)
+    Controller->>Handler: handle(CreateOrderRequestDto)
+    Handler->>DB: BEGIN TRANSACTION
+    Handler->>DB: Reuse or Create Customer
+    Handler->>DB: Save Order + OrderItems (total in cents)
+    DB-->>Handler: COMMIT (or ROLLBACK on any error)
+    Handler->>Notifier: notify(Order)
+    Notifier->>DB: Save Email, Webhook & HighValue Logs
+    Handler-->>Controller: OrderCreatedResponseDto
+    Controller-->>Client: 201 Created {id, total, status}`
+    },
+    classes: {
+        title: 'Clean Architecture: Layers & Dependencies',
+        def: `flowchart TD
+    subgraph L1["1. HTTP Layer (Entry Point)"]
+        direction LR
+        Ctrl["OrderController<br/>POST /api/orders · GET /api/orders/{id}"]
+        Ex["ApiExceptionListener<br/>JSON 404 / 422 / 500"]
+    end
+
+    subgraph L2["2. Application Layer (Use Cases & DTOs)"]
+        direction LR
+        DTO["CreateOrderRequestDto<br/>CustomerRequestDto + OrderItemRequestDto"]
+        UC["CreateOrderHandler<br/>Orchestrates transaction"]
+        Notif["OrderNotifier<br/>Iterates tagged handlers"]
+    end
+
+    subgraph L3["3. Domain Layer (Core Business Logic)"]
+        direction LR
+        Cust["Customer"]
+        Ord["Order"]
+        Item["OrderItem"]
+        Mon["Money<br/>(cents)"]
+        HInt["OrderNotificationHandlerInterface"]
+    end
+
+    subgraph L4["4. Infrastructure Layer (DB & Channels)"]
+        direction LR
+        Repo["Doctrine Repositories<br/>& TransactionManager"]
+        DB[("PostgreSQL 16")]
+        H1["EmailHandler"]
+        H2["WebhookHandler"]
+        H3["HighValueAlertHandler"]
+    end
+
+    Ctrl -->|"validates input"| DTO
+    Ctrl -->|"calls"| UC
+    UC -->|"creates / reuses"| Cust
+    UC -->|"builds"| Ord
+    Ord -->|"contains"| Item
+    Ord -->|"calculates total"| Mon
+    Item -->|"unit price"| Mon
+    UC -->|"persists atomically"| Repo
+    Repo -->|"SQL"| DB
+    UC -->|"after commit"| Notif
+    Notif -->|"calls"| HInt
+    H1 -.->|"implements"| HInt
+    H2 -.->|"implements"| HInt
+    H3 -.->|"implements"| HInt`
+    }
+};
+
+const renderedSvgs = {};
+
+async function renderAllDiagrams() {
+    for (const [key, item] of Object.entries(DIAGRAMS)) {
+        try {
+            const { svg } = await mermaid.render(`mermaid-svg-${key}`, item.def);
+            renderedSvgs[key] = svg;
+            document.getElementById(`diagram-${key}`).innerHTML = svg;
+        } catch (err) {
+            document.getElementById(`diagram-${key}`).innerHTML = `<span class="text-xs text-rose-400">Failed to render diagram: ${err.message}</span>`;
+        }
+    }
+}
+
+let currentDiagramZoom = 1;
+let baseDiagramWidth = 0;
+
+function applyDiagramZoom() {
+    const svgEl = document.querySelector('#modal-diagram-body svg');
+    if (!svgEl || !baseDiagramWidth) return;
+    svgEl.style.width = `${Math.round(baseDiagramWidth * currentDiagramZoom)}px`;
+    svgEl.style.height = 'auto';
+    svgEl.style.maxWidth = 'none';
+    svgEl.style.maxHeight = 'none';
+    document.getElementById('modal-zoom-label').textContent = `${Math.round(currentDiagramZoom * 100)}%`;
+}
+
+function adjustDiagramZoom(delta) {
+    currentDiagramZoom = Math.min(3.0, Math.max(0.5, +(currentDiagramZoom + delta).toFixed(2)));
+    applyDiagramZoom();
+}
+
+function resetDiagramZoom() {
+    currentDiagramZoom = 1;
+    applyDiagramZoom();
+}
+
+function openDiagramModal(key) {
+    const item = DIAGRAMS[key];
+    if (!item || !renderedSvgs[key]) return;
+    document.getElementById('modal-diagram-title').textContent = item.title;
+    const body = document.getElementById('modal-diagram-body');
+    body.innerHTML = renderedSvgs[key];
+    const svgEl = body.querySelector('svg');
+    document.getElementById('diagram-modal').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+
+    if (svgEl) {
+        svgEl.style.width = 'auto';
+        svgEl.style.maxWidth = '100%';
+        svgEl.style.height = 'auto';
+        svgEl.style.maxHeight = '74vh';
+        svgEl.style.margin = '0 auto';
+        svgEl.style.display = 'block';
+        baseDiagramWidth = svgEl.getBoundingClientRect().width || 800;
+    }
+    currentDiagramZoom = 1;
+    applyDiagramZoom();
+    lucide.createIcons();
+}
+
+const modalBody = document.getElementById('modal-diagram-body');
+modalBody.addEventListener('wheel', (e) => {
+    if (document.getElementById('diagram-modal').classList.contains('hidden')) return;
+    e.preventDefault();
+    adjustDiagramZoom(e.deltaY < 0 ? 0.15 : -0.15);
+}, { passive: false });
+
+let isPanning = false;
+let panStartX = 0, panStartY = 0, scrollStartLeft = 0, scrollStartTop = 0;
+modalBody.addEventListener('mousedown', (e) => {
+    isPanning = true;
+    panStartX = e.pageX - modalBody.offsetLeft;
+    panStartY = e.pageY - modalBody.offsetTop;
+    scrollStartLeft = modalBody.scrollLeft;
+    scrollStartTop = modalBody.scrollTop;
+});
+window.addEventListener('mouseup', () => { isPanning = false; });
+modalBody.addEventListener('mousemove', (e) => {
+    if (!isPanning) return;
+    e.preventDefault();
+    modalBody.scrollLeft = scrollStartLeft - ((e.pageX - modalBody.offsetLeft) - panStartX);
+    modalBody.scrollTop = scrollStartTop - ((e.pageY - modalBody.offsetTop) - panStartY);
+});
+
+function closeDiagramModal() {
+    document.getElementById('diagram-modal').classList.add('hidden');
+    document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeDiagramModal();
+});
+
+function updateLiveTotal() {
+    let total = 0;
+    document.querySelectorAll('.item-row').forEach(row => {
+        const qty = parseFloat(row.querySelector('.item-qty').value) || 0;
+        const price = parseFloat(row.querySelector('.item-price').value) || 0;
+        total += qty * price;
+    });
+    document.getElementById('live-preview-total').textContent = `Total: $${total.toFixed(2)}`;
+}
+
+document.getElementById('items-container').addEventListener('input', updateLiveTotal);
+
+function removeRow(btn) {
+    const rows = document.querySelectorAll('.item-row');
+    if (rows.length > 1) {
+        btn.closest('.item-row').remove();
+        updateLiveTotal();
+    }
+}
+
+function addItemRow(code = 'ITEM-001', qty = 1, price = 10.00) {
+    const container = document.getElementById('items-container');
+    const row = document.createElement('div');
+    row.className = 'item-row grid grid-cols-12 gap-2 items-center animate-fade-up';
+    row.innerHTML = `
+        <input type="text" placeholder="Code" value="${code}" class="item-code col-span-5 rounded-lg bg-slate-950/70 border border-slate-700/80 px-2.5 py-1.5 text-xs text-white font-mono" required>
+        <input type="number" placeholder="Qty" value="${qty}" class="item-qty col-span-3 rounded-lg bg-slate-950/70 border border-slate-700/80 px-2.5 py-1.5 text-xs text-white font-mono" required>
+        <input type="number" placeholder="Price" value="${price}" step="0.01" class="item-price col-span-3 rounded-lg bg-slate-950/70 border border-slate-700/80 px-2.5 py-1.5 text-xs text-white font-mono" required>
+        <button type="button" onclick="removeRow(this)" class="col-span-1 text-slate-500 hover:text-rose-400 flex justify-center">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+    `;
+    container.appendChild(row);
+    lucide.createIcons();
+    updateLiveTotal();
+}
+
+document.getElementById('add-item-btn').addEventListener('click', () => addItemRow());
+
+function applyPreset(type) {
+    const container = document.getElementById('items-container');
+    container.innerHTML = '';
+    if (type === 'standard') {
+        document.getElementById('customer-email').value = 'gorvard@kuzeibarec.com';
+        document.getElementById('customer-name').value = 'Gor Vardanyan';
+        addItemRow('BOOK-001 (Как стать режиссером)', 1, '6.00');
+        addItemRow('BOOK-002 (Как добиться извинений)', 1, '6.00');
+        addItemRow('BOOK-003 (Как стать актером для чайников)', 1, '6.00');
+        addItemRow('MOVIE-001 (Фильм Чака Норриса)', 1, '6.00');
+        addItemRow('MOVIE-002 (Карате пацан)', 1, '6.00');
+        addItemRow('MOVIE-003 (Легенда Джеки Чана)', 1, '6.00');
+        addItemRow('KIMONO-PRO (Кимоно)', 1, '6.00');
+        addItemRow('SLIPPERS-PRO (Тапочки)', 1, '4.00');
+    } else if (type === 'high') {
+        document.getElementById('customer-email').value = 'vip@superkarate.am';
+        document.getElementById('customer-name').value = 'Chack Norris';
+        addItemRow('NUNCHAKU-PRO', 1, '60.00');
+        addItemRow('KATANA-PRO', 1, '45.00');
+        addItemRow('KIMONO-PRO (Кимоно)', 1, '30.00');
+        addItemRow('SLIPPERS-PRO (Тапочки)', 1, '15.00');
+    } else if (type === 'invalid') {
+        document.getElementById('customer-email').value = 'invalid-email';
+        document.getElementById('customer-name').value = '';
+        addItemRow('BAD-ITEM', 0, '-5.00');
+    }
+}
+
+function renderApiResult(status, statusText, ok, data) {
+    const wrapper = document.getElementById('api-result-wrapper');
+    const badge = document.getElementById('api-status-badge');
+    const resultBox = document.getElementById('api-result');
+
+    wrapper.classList.remove('border-slate-800', 'bg-slate-950/80', 'text-slate-400', 'bg-emerald-500/10', 'border-emerald-500/30', 'text-emerald-200', 'bg-rose-500/10', 'border-rose-500/30', 'text-rose-200');
+    badge.className = 'text-[11px] font-mono px-2.5 py-0.5 rounded-full border font-semibold';
+
+    badge.textContent = `HTTP ${status} ${statusText}`;
+    resultBox.textContent = JSON.stringify(data, null, 2);
+
+    if (ok) {
+        wrapper.classList.add('bg-emerald-500/10', 'border-emerald-500/30', 'text-emerald-200');
+        badge.classList.add('bg-emerald-500/15', 'text-emerald-300', 'border-emerald-500/30');
+    } else {
+        wrapper.classList.add('bg-rose-500/10', 'border-rose-500/30', 'text-rose-200');
+        badge.classList.add('bg-rose-500/15', 'text-rose-300', 'border-rose-500/30');
+    }
+}
+
+document.getElementById('order-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const items = Array.from(document.querySelectorAll('.item-row')).map(row => ({
+        productCode: row.querySelector('.item-code').value,
+        quantity: parseInt(row.querySelector('.item-qty').value, 10) || 0,
+        price: parseFloat(row.querySelector('.item-price').value) || 0,
+    }));
+
+    const payload = {
+        customer: {
+            email: document.getElementById('customer-email').value,
+            name: document.getElementById('customer-name').value,
+        },
+        items,
+    };
+
+    const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+    });
+
+    const data = await response.json();
+    renderApiResult(response.status, response.statusText, response.ok, data);
+
+    if (response.ok) {
+        sessionStorage.setItem('lastOrderApiResponse', JSON.stringify({
+            status: response.status,
+            statusText: response.statusText,
+            ok: true,
+            data,
+        }));
+        setTimeout(() => window.location.reload(), 650);
+    } else {
+        sessionStorage.removeItem('lastOrderApiResponse');
+    }
+});
+
+async function inspectOrder(id) {
+    const response = await fetch(`/api/orders/${id}`);
+    const data = await response.json();
+    const titleEl = document.getElementById('inspector-title');
+    const bodyEl = document.getElementById('inspector-body');
+    titleEl.textContent = `/api/orders/${id} · HTTP ${response.status} ${response.statusText}`;
+    bodyEl.textContent = JSON.stringify(data, null, 2);
+    bodyEl.classList.toggle('text-emerald-300', response.ok);
+    bodyEl.classList.toggle('text-rose-300', !response.ok);
+    const inspector = document.getElementById('order-inspector');
+    inspector.classList.remove('hidden');
+    inspector.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+document.getElementById('search-order-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = parseInt(document.getElementById('search-order-id').value, 10);
+    if (id > 0) {
+        inspectOrder(id);
+    }
+});
+
+function inspectNotification(btn) {
+    const { id, orderId, channel, recipient, message, time } = btn.dataset;
+    const handlerMap = {
+        email: 'App\\Infrastructure\\Notification\\EmailOrderNotificationHandler',
+        webhook: 'App\\Infrastructure\\Notification\\WebhookOrderNotificationHandler',
+        high_value_alert: 'App\\Infrastructure\\Notification\\HighValueOrderAlertHandler',
+    };
+
+    const badge = document.getElementById('notif-inspector-badge');
+    badge.textContent = channel;
+    badge.className = 'px-2 py-0.5 text-[11px] font-mono font-semibold rounded uppercase';
+    if (channel === 'email') {
+        badge.classList.add('bg-sky-500/20', 'text-sky-300');
+    } else if (channel === 'webhook') {
+        badge.classList.add('bg-indigo-500/20', 'text-indigo-300');
+    } else {
+        badge.classList.add('bg-amber-500/20', 'text-amber-300');
+    }
+
+    document.getElementById('notif-inspector-title').textContent = `Notification #${id} · Order #${orderId} · ${time}`;
+    document.getElementById('notif-inspect-order-btn').onclick = () => inspectOrder(orderId);
+
+    const payload = {
+        notificationId: Number(id),
+        orderId: Number(orderId),
+        channel,
+        handlerClass: handlerMap[channel] || 'OrderNotificationHandlerInterface',
+        triggeredBy: 'OrderNotifier (post-commit #[AutowireIterator])',
+        recipient,
+        message,
+        deliveryMode: 'mocked + persisted in notification_logs + monolog notifications.log',
+        timestamp: time,
+    };
+
+    document.getElementById('notif-inspector-body').textContent = JSON.stringify(payload, null, 2);
+    const panel = document.getElementById('notification-inspector');
+    panel.classList.remove('hidden');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    setLang(currentLang);
+    const saved = sessionStorage.getItem('lastOrderApiResponse');
+    if (saved) {
+        try {
+            const parsed = JSON.parse(saved);
+            renderApiResult(parsed.status, parsed.statusText, parsed.ok, parsed.data);
+            sessionStorage.removeItem('lastOrderApiResponse');
+        } catch (e) {}
+    }
+    selectTech('docker');
+    renderAllDiagrams();
+});
+</script>
+{% endblock %}
